@@ -10,11 +10,13 @@ import { QuickCapture } from "@/components/tasks/quick-capture";
 import { TaskItem } from "@/components/tasks/task-item";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 import { addDaysStr, dateRange, formatDay, todayInTz } from "@/lib/dates";
 import { listTodayEvents } from "@/lib/google-calendar";
 import { computeLifeScore, type LifeScoreWeights } from "@/lib/life-score";
 import { computeStreak } from "@/lib/streaks";
 import { createClient, getUser } from "@/lib/supabase/server";
+import { computeXp, levelFromXp, type XpCounts } from "@/lib/xp";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -55,6 +57,46 @@ export default async function DashboardPage() {
 
   // Google Calendar (null when not connected/configured — card hides itself)
   const events = await listTodayEvents(supabase, profile?.timezone ?? "Asia/Kolkata");
+
+  // ---- gamification: lifetime XP from real actions ---------------------------
+  const countOf = async (
+    table: "habit_logs" | "wellbeing_logs" | "journal_entries",
+  ) => {
+    const { count } = await supabase
+      .from(table)
+      .select("id", { count: "exact", head: true });
+    return count ?? 0;
+  };
+  const [doneTasksAll, habitCompletions, wellbeingEntries, journalEntries, allReviews] =
+    await Promise.all([
+      supabase.from("tasks").select("priority").eq("status", "done").limit(10000),
+      countOf("habit_logs"),
+      countOf("wellbeing_logs"),
+      countOf("journal_entries"),
+      supabase.from("reviews").select("level").limit(2000),
+    ]);
+  const xpCounts: XpCounts = {
+    tasksByPriority: (doneTasksAll.data ?? []).reduce(
+      (acc, t) => {
+        const p = t.priority as keyof XpCounts["tasksByPriority"];
+        acc[p] = (acc[p] ?? 0) + 1;
+        return acc;
+      },
+      {} as XpCounts["tasksByPriority"]
+    ),
+    habitCompletions,
+    wellbeingEntries,
+    journalEntries,
+    reviewsByLevel: (allReviews.data ?? []).reduce(
+      (acc, r) => {
+        const l = r.level as keyof XpCounts["reviewsByLevel"];
+        acc[l] = (acc[l] ?? 0) + 1;
+        return acc;
+      },
+      {} as XpCounts["reviewsByLevel"]
+    ),
+  };
+  const levelInfo = levelFromXp(computeXp(xpCounts));
 
   // ---- today's slices -------------------------------------------------------
   const todayTasks = (tasks ?? []).filter(
@@ -157,11 +199,23 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold tracking-tight">
           {profile?.display_name ? `Hey ${profile.display_name}` : "Today"}
         </h1>
-        <span className="text-muted-foreground text-sm">{formatDay(today)}</span>
+        <div className="flex items-center gap-3">
+          <div
+            className="flex items-center gap-2"
+            title={`${levelInfo.currentLevelXp}/${levelInfo.nextLevelXp} XP into level ${levelInfo.level}`}
+          >
+            <Badge>Lv {levelInfo.level}</Badge>
+            <Progress value={levelInfo.progress * 100} className="h-1.5 w-20" />
+            <span className="text-muted-foreground text-xs tabular-nums">
+              {levelInfo.xp.toLocaleString("en-IN")} XP
+            </span>
+          </div>
+          <span className="text-muted-foreground text-sm">{formatDay(today)}</span>
+        </div>
       </div>
 
       <QuickCapture />

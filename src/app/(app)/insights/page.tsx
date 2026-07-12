@@ -3,6 +3,8 @@ import { TrendingDownIcon, TrendingUpIcon } from "lucide-react";
 import { CorrelationMatrix } from "@/components/charts/correlation-matrix";
 import { DowBars, type DowData } from "@/components/charts/dow-bars";
 import { ScatterTrend, type SerializedSeries } from "@/components/charts/scatter-trend";
+import { YearPixels } from "@/components/charts/year-pixels";
+import { addDaysStr, formatDay, todayInTz } from "@/lib/dates";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   correlationMatrix,
@@ -63,6 +65,22 @@ export default async function InsightsPage() {
   );
 
   const enoughData = keys.length >= 2 && correlations.length + matrix.flat().filter((v) => v !== null).length > 0;
+
+  // Year-in-pixels activity overview: blend of habit completion and tasks done
+  const today = todayInTz(profile?.timezone ?? undefined);
+  const yearAgo = addDaysStr(today, -364);
+  const habitSeries = series.get("habit_pct");
+  const taskSeries = series.get("tasks_done");
+  const activity = new Map<string, number>();
+  const activityDates = new Set([
+    ...(habitSeries?.keys() ?? []),
+    ...(taskSeries?.keys() ?? []),
+  ]);
+  for (const date of activityDates) {
+    const habitPart = (habitSeries?.get(date) ?? 0) / 100;
+    const taskPart = Math.min(1, (taskSeries?.get(date) ?? 0) / 5);
+    activity.set(date, Math.min(1, 0.5 * habitPart + 0.5 * taskPart));
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -127,6 +145,26 @@ export default async function InsightsPage() {
               </CardContent>
             </Card>
           </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Year in pixels — activity</CardTitle>
+              <CardDescription>
+                Daily blend of habit completion and tasks shipped
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <YearPixels
+                start={yearAgo}
+                end={today}
+                values={activity}
+                color="var(--chart-1)"
+                describe={(date, v) =>
+                  `${formatDay(date)}: ${v === undefined ? "no activity logged" : `${Math.round(v * 100)}% active`}`
+                }
+              />
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader>
