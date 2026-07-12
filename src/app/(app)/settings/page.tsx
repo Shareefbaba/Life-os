@@ -1,5 +1,6 @@
 import { DownloadIcon } from "lucide-react";
 
+import { CsvExport } from "@/components/settings/csv-export";
 import { IngestKeys } from "@/components/settings/ingest-keys";
 import { NotificationsForm } from "@/components/settings/notifications-form";
 import { ProfileForm } from "@/components/settings/profile-form";
@@ -136,14 +137,17 @@ export default async function SettingsPage() {
           <Card>
             <CardHeader>
               <CardTitle>Data export</CardTitle>
-              <CardDescription>Everything you own, as one JSON file.</CardDescription>
+              <CardDescription>
+                Everything as one JSON file, or a single table as CSV.
+              </CardDescription>
             </CardHeader>
-            <CardContent>
-              <Button asChild variant="outline">
+            <CardContent className="flex flex-col gap-3">
+              <Button asChild variant="outline" className="self-start">
                 <a href="/settings/export" download>
                   <DownloadIcon className="size-4" /> Download JSON export
                 </a>
               </Button>
+              <CsvExport />
             </CardContent>
           </Card>
         </div>

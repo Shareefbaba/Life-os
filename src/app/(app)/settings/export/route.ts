@@ -21,13 +21,54 @@ const EXPORT_TABLES = [
   "reminders",
 ] as const;
 
-/** Full JSON export of the signed-in user's data (RLS scopes every query). */
-export async function GET() {
+function toCsv(rows: Array<Record<string, unknown>>): string {
+  if (rows.length === 0) return "";
+  const headers = Object.keys(rows[0]);
+  const escape = (value: unknown): string => {
+    const s =
+      value === null || value === undefined
+        ? ""
+        : typeof value === "object"
+          ? JSON.stringify(value)
+          : String(value);
+    return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  };
+  return [
+    headers.join(","),
+    ...rows.map((row) => headers.map((h) => escape(row[h])).join(",")),
+  ].join("\n");
+}
+
+/**
+ * Data export, RLS-scoped to the signed-in user.
+ *   GET /settings/export                      → full JSON dump
+ *   GET /settings/export?format=csv&table=X   → one table as CSV
+ */
+export async function GET(request: Request) {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+
+  const { searchParams } = new URL(request.url);
+  if (searchParams.get("format") === "csv") {
+    const table = searchParams.get("table") as (typeof EXPORT_TABLES)[number] | null;
+    if (!table || !EXPORT_TABLES.includes(table)) {
+      return NextResponse.json(
+        { error: `table must be one of: ${EXPORT_TABLES.join(", ")}` },
+        { status: 400 }
+      );
+    }
+    const { data, error } = await supabase.from(table).select("*");
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return new NextResponse(toCsv((data ?? []) as Array<Record<string, unknown>>), {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="aurelius-${table}-${new Date().toISOString().slice(0, 10)}.csv"`,
+      },
+    });
+  }
 
   const dump: Record<string, unknown> = {
     exported_at: new Date().toISOString(),
