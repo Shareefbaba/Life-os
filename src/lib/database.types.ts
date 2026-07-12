@@ -22,6 +22,7 @@ export type Database = {
           timezone: string;
           life_score_weights: Json;
           telegram_chat_id: string | null;
+          notification_prefs: Json;
           created_at: string;
           updated_at: string;
         };
@@ -31,6 +32,7 @@ export type Database = {
           timezone?: string;
           life_score_weights?: Json;
           telegram_chat_id?: string | null;
+          notification_prefs?: Json;
           created_at?: string;
           updated_at?: string;
         };
@@ -40,6 +42,7 @@ export type Database = {
           timezone?: string;
           life_score_weights?: Json;
           telegram_chat_id?: string | null;
+          notification_prefs?: Json;
           created_at?: string;
           updated_at?: string;
         };
@@ -634,6 +637,54 @@ export type Database = {
           status?: string;
           sent_at?: string;
           error?: string | null;
+        };
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: {
+          id: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          endpoint?: string;
+          p256dh?: string;
+          auth?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      google_tokens: {
+        Row: {
+          user_id: string;
+          refresh_token: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          refresh_token: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          refresh_token?: string;
+          created_at?: string;
+          updated_at?: string;
         };
         Relationships: [];
       };

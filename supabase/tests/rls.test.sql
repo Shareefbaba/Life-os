@@ -60,11 +60,14 @@ begin
     values (a, 'telegram', 'sent');
   insert into public.device_ingest_keys (user_id, key_hash, label)
     values (a, 'hash', 'pixel');
+  insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
+    values (a, 'https://push.example/ep1', 'p256dh-key', 'auth-secret');
+  insert into public.google_tokens (user_id, refresh_token) values (a, 'refresh');
   update public.profiles set display_name = 'A' where id = a;
 end;
 $$;
 
-select plan(54);
+select plan(60);
 
 -- For each table: (1) A sees own row, (2) B sees nothing, (3) B cannot steal
 -- the row via update (0 rows affected under RLS).
@@ -78,7 +81,8 @@ declare
     'identities', 'goals', 'key_results', 'tasks', 'habits', 'habit_logs',
     'wellbeing_logs', 'accounts', 'transactions', 'subscriptions',
     'learning_items', 'journal_entries', 'reviews', 'metrics_daily',
-    'reminders', 'notification_log', 'device_ingest_keys'
+    'reminders', 'notification_log', 'device_ingest_keys',
+    'push_subscriptions', 'google_tokens'
   ];
 begin
   foreach t in array tables loop
