@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3Icon,
   BookOpenIcon,
   CheckSquareIcon,
   GraduationCapIcon,
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { href: "/learning", label: "Learning", icon: GraduationCapIcon },
   { href: "/journal", label: "Journal", icon: NotebookPenIcon },
   { href: "/reviews", label: "Reviews", icon: BookOpenIcon },
+  { href: "/insights", label: "Insights", icon: BarChart3Icon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ] as const;
 

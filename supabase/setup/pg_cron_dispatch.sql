@@ -29,5 +29,22 @@ select cron.schedule(
   $$
 );
 
+-- Nightly insights recompute (02:30 UTC = 08:00 IST).
+select cron.schedule(
+  'aurelius-insights-recompute',
+  '30 2 * * *',
+  $$
+  select net.http_post(
+    url     := 'https://YOUR_APP_URL/api/insights/recompute',
+    headers := jsonb_build_object(
+      'Authorization', 'Bearer YOUR_CRON_SECRET',
+      'Content-Type', 'application/json'
+    ),
+    body    := '{}'::jsonb
+  );
+  $$
+);
+
 -- To inspect:  select * from cron.job;
 -- To remove:   select cron.unschedule('aurelius-reminders-dispatch');
+--              select cron.unschedule('aurelius-insights-recompute');
