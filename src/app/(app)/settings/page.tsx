@@ -1,40 +1,34 @@
 import { DownloadIcon } from "lucide-react";
 
+import { IngestKeys } from "@/components/settings/ingest-keys";
+import { NotificationsForm } from "@/components/settings/notifications-form";
 import { ProfileForm } from "@/components/settings/profile-form";
+import { PushToggle } from "@/components/settings/push-toggle";
+import { RemindersManager } from "@/components/settings/reminders-manager";
 import { WeightsForm } from "@/components/settings/weights-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { configuredChannels } from "@/lib/channels";
 import { createClient, getUser } from "@/lib/supabase/server";
 import type { LifeScoreWeights } from "@/lib/life-score";
 
 export const metadata = { title: "Settings" };
 
-const PHASE2_SECTIONS = [
-  {
-    title: "Notification channels",
-    description:
-      "Telegram (primary), Web Push, ntfy.sh, WhatsApp utility templates, Email — with quiet hours.",
-  },
-  {
-    title: "Tasker API keys",
-    description:
-      "Generate and rotate hashed per-device keys for the /api/ingest/tasker endpoint.",
-  },
-  {
-    title: "Google Calendar",
-    description: "Read-only calendar overlay on the dashboard and tasks views.",
-  },
-];
-
 export default async function SettingsPage() {
   const supabase = await createClient();
   const user = await getUser();
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user!.id)
-    .single();
+
+  const [{ data: profile }, { data: reminders }, { data: deviceKeys }, { data: googleToken }] =
+    await Promise.all([
+      supabase.from("profiles").select("*").eq("id", user!.id).single(),
+      supabase.from("reminders").select("*").order("created_at"),
+      supabase
+        .from("device_ingest_keys")
+        .select("id, label, created_at, last_used_at")
+        .order("created_at"),
+      supabase.from("google_tokens").select("created_at").maybeSingle(),
+    ]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -72,29 +66,87 @@ export default async function SettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Data export</CardTitle>
-          <CardDescription>Everything you own, as one JSON file.</CardDescription>
+          <CardTitle>Notifications</CardTitle>
+          <CardDescription>
+            Channels light up automatically once their env vars are set
+            (see .env.example). Telegram + Web Push are the defaults.
+          </CardDescription>
         </CardHeader>
-        <CardContent>
-          <Button asChild variant="outline">
-            <a href="/settings/export" download>
-              <DownloadIcon className="size-4" /> Download JSON export
-            </a>
-          </Button>
+        <CardContent className="flex flex-col gap-4">
+          <NotificationsForm
+            telegramChatId={profile?.telegram_chat_id ?? null}
+            prefs={(profile?.notification_prefs as Record<string, unknown>) ?? {}}
+            configured={configuredChannels()}
+          />
+          <PushToggle vapidPublicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null} />
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {PHASE2_SECTIONS.map((section) => (
-          <Card key={section.title} className="opacity-70">
+      <Card>
+        <CardHeader>
+          <CardTitle>Reminders</CardTitle>
+          <CardDescription>
+            Cron + timezone; delivered by /api/reminders/dispatch every 5 minutes
+            (pg_cron — see supabase/setup/pg_cron_dispatch.sql).
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <RemindersManager reminders={reminders ?? []} />
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Tasker device keys</CardTitle>
+            <CardDescription>
+              Per-device API keys for POST /api/ingest/tasker (steps, screen
+              time, …). Rotate by deleting and generating a new one.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <IngestKeys keys={deviceKeys ?? []} />
+          </CardContent>
+        </Card>
+
+        <div className="flex flex-col gap-4">
+          <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                {section.title} <Badge variant="outline">Phase 2</Badge>
+                Google Calendar
+                {googleToken ? (
+                  <Badge variant="good">connected</Badge>
+                ) : (
+                  <Badge variant="outline">not connected</Badge>
+                )}
               </CardTitle>
-              <CardDescription>{section.description}</CardDescription>
+              <CardDescription>
+                Read-only: today&apos;s events appear on the dashboard.
+              </CardDescription>
             </CardHeader>
+            <CardContent>
+              <Button asChild variant="outline">
+                <a href="/api/google-calendar/connect">
+                  {googleToken ? "Reconnect" : "Connect Google Calendar"}
+                </a>
+              </Button>
+            </CardContent>
           </Card>
-        ))}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Data export</CardTitle>
+              <CardDescription>Everything you own, as one JSON file.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild variant="outline">
+                <a href="/settings/export" download>
+                  <DownloadIcon className="size-4" /> Download JSON export
+                </a>
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );

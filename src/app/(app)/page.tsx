@@ -11,6 +11,7 @@ import { TaskItem } from "@/components/tasks/task-item";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { addDaysStr, dateRange, formatDay, todayInTz } from "@/lib/dates";
+import { listTodayEvents } from "@/lib/google-calendar";
 import { computeLifeScore, type LifeScoreWeights } from "@/lib/life-score";
 import { computeStreak } from "@/lib/streaks";
 import { createClient, getUser } from "@/lib/supabase/server";
@@ -51,6 +52,9 @@ export default async function DashboardPage() {
       .in("date", [addDaysStr(today, -365), addDaysStr(today, -366)])
       .limit(1),
   ]);
+
+  // Google Calendar (null when not connected/configured — card hides itself)
+  const events = await listTodayEvents(supabase, profile?.timezone ?? "Asia/Kolkata");
 
   // ---- today's slices -------------------------------------------------------
   const todayTasks = (tasks ?? []).filter(
@@ -208,10 +212,30 @@ export default async function DashboardPage() {
                   </div>
                 ))}
                 {(reminders ?? []).length === 0 && (
-                  <p className="text-muted-foreground text-xs">None yet — Phase 2 wires delivery.</p>
+                  <p className="text-muted-foreground text-xs">
+                    None yet — add one in Settings.
+                  </p>
                 )}
               </div>
             </div>
+            {events !== null && (
+              <div>
+                <p className="mb-1.5 text-xs font-medium">Today&apos;s calendar</p>
+                <div className="flex flex-col gap-1">
+                  {events.map((event) => (
+                    <div key={event.id} className="text-muted-foreground flex items-center gap-2 text-xs">
+                      <span className="text-foreground w-11 shrink-0 tabular-nums">
+                        {event.allDay ? "all day" : event.start.slice(11, 16)}
+                      </span>
+                      <span className="truncate">{event.summary}</span>
+                    </div>
+                  ))}
+                  {events.length === 0 && (
+                    <p className="text-muted-foreground text-xs">No events today.</p>
+                  )}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
