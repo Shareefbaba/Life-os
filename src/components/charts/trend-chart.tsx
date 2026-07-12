@@ -12,6 +12,7 @@ import {
 
 import { ChartTooltipFrame } from "./chart-tooltip";
 import { formatDay } from "@/lib/dates";
+import { formatINR } from "@/lib/utils";
 
 export type TrendPoint = { date: string; value: number | null };
 
@@ -25,15 +26,15 @@ export function TrendChart({
   unit = "",
   height = 220,
   domain,
-  formatValue,
+  valueType,
 }: {
   data: TrendPoint[];
   color?: string;
   unit?: string;
   height?: number;
   domain?: [number, number];
-  /** Overrides the default `${value} ${unit}` tooltip/axis rendering. */
-  formatValue?: (value: number) => string;
+  /** Formats the tooltip/axis. If "currency", formats as INR. */
+  valueType?: "currency";
 }) {
   const gradId = `trend-${color.replace(/[^a-z0-9]/gi, "")}`;
   return (
@@ -62,8 +63,8 @@ export function TrendChart({
             domain={domain ?? ["auto", "auto"]}
             width={46}
             tickFormatter={
-              formatValue
-                ? (v: number) => formatValue(v)
+              valueType === "currency"
+                ? (v: number) => formatINR(v)
                 : (v: number) => String(v)
             }
           />
@@ -77,8 +78,8 @@ export function TrendChart({
                     {
                       color,
                       name: unit || "value",
-                      value: formatValue
-                        ? formatValue(Number(payload[0].value))
+                      value: valueType === "currency"
+                        ? formatINR(Number(payload[0].value))
                         : `${payload[0].value}${unit ? ` ${unit}` : ""}`,
                     },
                   ]}
