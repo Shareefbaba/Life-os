@@ -25,12 +25,15 @@ export function TrendChart({
   unit = "",
   height = 220,
   domain,
+  formatValue,
 }: {
   data: TrendPoint[];
   color?: string;
   unit?: string;
   height?: number;
   domain?: [number, number];
+  /** Overrides the default `${value} ${unit}` tooltip/axis rendering. */
+  formatValue?: (value: number) => string;
 }) {
   const gradId = `trend-${color.replace(/[^a-z0-9]/gi, "")}`;
   return (
@@ -58,6 +61,11 @@ export function TrendChart({
             axisLine={false}
             domain={domain ?? ["auto", "auto"]}
             width={46}
+            tickFormatter={
+              formatValue
+                ? (v: number) => formatValue(v)
+                : (v: number) => String(v)
+            }
           />
           <Tooltip
             cursor={{ stroke: "var(--border)" }}
@@ -69,7 +77,9 @@ export function TrendChart({
                     {
                       color,
                       name: unit || "value",
-                      value: `${payload[0].value}${unit ? ` ${unit}` : ""}`,
+                      value: formatValue
+                        ? formatValue(Number(payload[0].value))
+                        : `${payload[0].value}${unit ? ` ${unit}` : ""}`,
                     },
                   ]}
                 />
