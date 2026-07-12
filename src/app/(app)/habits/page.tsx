@@ -41,6 +41,7 @@ export default async function HabitsPage() {
   // Year-in-pixels across ALL habits: intensity = share of daily habits done
   const dailyHabits = withData.filter((h) => h.cadence === "daily");
   const overview = new Map<string, number>();
+  const overviewText = new Map<string, string>();
   if (dailyHabits.length > 0) {
     const doneByDate = new Map<string, number>();
     for (const habit of dailyHabits) {
@@ -52,6 +53,7 @@ export default async function HabitsPage() {
     }
     for (const [date, done] of doneByDate) {
       overview.set(date, done / dailyHabits.length);
+      overviewText.set(date, `${done}/${dailyHabits.length} habits`);
     }
   }
 
@@ -74,13 +76,8 @@ export default async function HabitsPage() {
             start={yearAgo}
             end={today}
             values={overview}
-            describe={(date, v) =>
-              `${formatDay(date)}: ${
-                v === undefined
-                  ? "nothing logged"
-                  : `${Math.round(v * dailyHabits.length)}/${dailyHabits.length} habits`
-              }`
-            }
+            valuesText={overviewText}
+            emptyLabel="nothing logged"
           />
         </CardContent>
       </Card>
