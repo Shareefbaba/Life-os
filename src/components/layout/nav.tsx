@@ -5,12 +5,14 @@ import { usePathname } from "next/navigation";
 import {
   BookOpenIcon,
   CheckSquareIcon,
+  GraduationCapIcon,
   HomeIcon,
   NotebookPenIcon,
   RepeatIcon,
   SettingsIcon,
   SparklesIcon,
   TargetIcon,
+  WalletIcon,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -21,6 +23,8 @@ const NAV_ITEMS = [
   { href: "/goals", label: "Goals", icon: TargetIcon },
   { href: "/habits", label: "Habits", icon: RepeatIcon },
   { href: "/wellbeing", label: "Wellbeing", icon: SparklesIcon },
+  { href: "/money", label: "Money", icon: WalletIcon },
+  { href: "/learning", label: "Learning", icon: GraduationCapIcon },
   { href: "/journal", label: "Journal", icon: NotebookPenIcon },
   { href: "/reviews", label: "Reviews", icon: BookOpenIcon },
   { href: "/settings", label: "Settings", icon: SettingsIcon },

@@ -58,15 +58,66 @@ npm run dev                       # http://localhost:3000
 - Quick capture grammar: `gym tomorrow 7am #health !high ~45m`
   (dates, 12/24h times, `#tags`, `!low..!urgent`, `~estimates`).
 
+## Reminders & notification channels (Phase 2)
+
+Reminders are stored as **cron expression + IANA timezone**. A dumb scheduler
+POSTs `/api/reminders/dispatch` every 5 minutes with
+`Authorization: Bearer $CRON_SECRET`; the endpoint does all timezone, cron,
+and quiet-hours logic, sends via the reminder's channel, logs to
+`notification_log`, and computes `next_run_at`.
+
+- **pg_cron (default):** run `supabase/setup/pg_cron_dispatch.sql` once
+  against your hosted project (fill in your app URL + secret).
+- **Swap to cron-job.org / node-cron:** point anything that can POST with a
+  bearer header at the same endpoint — zero app changes.
+
+Channels activate when their env vars exist (see `.env.example`):
+**Telegram** (BotFather token + your chat ID in Settings — there's a "send
+test" button), **Web Push** (VAPID keys; enable per device in Settings),
+**ntfy.sh**, **WhatsApp Cloud API** (pre-approved UTILITY template only;
+~₹0.115 + GST per India delivery), **Email** (Resend). Quiet hours are per
+user in Settings — reminders due inside the window deliver when it ends.
+
+## Tasker ingest (Phase 2)
+
+`POST /api/ingest/tasker` upserts numeric day-keyed metrics into
+`metrics_daily`. Auth is a per-device API key (generate in Settings → Tasker
+device keys; only a sha256 hash is stored). Body is one metric or an array
+(max 100):
+
+```json
+[
+  { "key": "steps", "value": 9542 },
+  { "key": "screen_time_min", "value": 184, "date": "2026-07-12" }
+]
+```
+
+`date` defaults to today in your profile timezone; re-sending the same
+key+date overwrites (last write wins), so cumulative counters are safe.
+
+**Tasker HTTP Request config (ready to paste):**
+
+| Field | Value |
+| --- | --- |
+| Method | POST |
+| URL | `https://YOUR_APP_URL/api/ingest/tasker` |
+| Headers | `X-API-Key: aur_…` (from Settings) ·  `Content-Type: application/json` |
+| Body | `[{"key":"steps","value":%STEPS}]` |
+| Timeout | 10s |
+
+Typical profiles: *Time → every 30 min* sending `%STEPS`, or *Event →
+Display Off* sending screen-time. The endpoint answers fast (single upsert)
+and is rate-limited to 60 requests/min per key.
+
 ## Phase status
 
-- **Phase 1 (this code): MVP** — auth, schema, dashboard + life score, tasks +
-  goal cascade (kanban / year timeline / quarter burndown), habits (heatmap,
+- **Phase 1 — done**: auth, schema, dashboard + life score, tasks + goal
+  cascade (kanban / year timeline / quarter burndown), habits (heatmap,
   streaks, year-in-pixels), wellbeing, journal, daily & weekly reviews,
   settings + JSON export, seed data.
-- **Phase 2**: reminder dispatch (pg_cron → `/api/reminders/dispatch`),
-  Telegram + Web Push channels, `/api/ingest/tasker` (docs will include the
-  exact JSON shape + a ready-to-paste Tasker HTTP Request config), finances,
-  learning log, Google Calendar read.
+- **Phase 2 — done**: reminder dispatch (pg_cron → `/api/reminders/dispatch`)
+  with quiet hours, Telegram / Web Push / ntfy / WhatsApp / Email channels,
+  `/api/ingest/tasker` + device keys, finances (Sankey, donut, MoM,
+  net worth, subscriptions), learning log, Google Calendar read.
 - **Phase 3**: correlation insights, AI review summaries (Anthropic API),
   full review workflows, gamification, PWA polish, multi-user scaffolding.
