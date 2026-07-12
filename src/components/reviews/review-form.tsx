@@ -25,7 +25,7 @@ export function ReviewForm({
   stats,
   defaults,
 }: {
-  level: "daily" | "weekly";
+  level: "daily" | "weekly" | "monthly" | "quarterly" | "annual";
   periodStart: string;
   periodEnd: string;
   stats: Record<string, unknown>;
@@ -33,6 +33,14 @@ export function ReviewForm({
 }) {
   const [rating, setRating] = React.useState<number | null>(defaults.rating ?? null);
   const [pending, startTransition] = React.useTransition();
+
+  const noun = {
+    daily: "day",
+    weekly: "week",
+    monthly: "month",
+    quarterly: "quarter",
+    annual: "year",
+  }[level];
 
   return (
     <form
@@ -66,7 +74,7 @@ export function ReviewForm({
       <fieldset className="flex flex-col gap-3">
         <legend className="text-sm font-semibold">2 · Review</legend>
         <div className="flex flex-col gap-1.5">
-          <Label>Rate the {level === "daily" ? "day" : "week"} (1–5)</Label>
+          <Label>Rate the {noun} (1–5)</Label>
           <div className="flex gap-1" role="radiogroup" aria-label="Rating">
             {[1, 2, 3, 4, 5].map((n) => (
               <button
@@ -97,7 +105,7 @@ export function ReviewForm({
         <legend className="text-sm font-semibold">3 · Plan</legend>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${level}-priority`}>
-            Top priority for {level === "daily" ? "tomorrow" : "next week"}
+            Top priority for the next {noun}
           </Label>
           <Textarea
             id={`${level}-priority`}

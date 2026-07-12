@@ -1,12 +1,22 @@
+import { AiSummaryPanel } from "@/components/reviews/ai-summary";
 import { ReviewForm, type ReviewDefaults } from "@/components/reviews/review-form";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { addDaysStr, formatDay, todayInTz, weekStartStr } from "@/lib/dates";
+import {
+  addDaysStr,
+  formatDay,
+  monthStartStr,
+  quarterOf,
+  todayInTz,
+  weekStartStr,
+} from "@/lib/dates";
 import { createClient, getUser } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/database.types";
 
 export const metadata = { title: "Reviews" };
+
+type Level = "daily" | "weekly" | "monthly" | "quarterly" | "annual";
 
 type PeriodStats = {
   task_execution_pct: number | null;
@@ -62,6 +72,14 @@ function StatChips({ stats }: { stats: PeriodStats }) {
   );
 }
 
+const LOWER_LEVEL: Record<Level, Level | null> = {
+  daily: null,
+  weekly: "daily",
+  monthly: "weekly",
+  quarterly: "monthly",
+  annual: "quarterly",
+};
+
 export default async function ReviewsPage() {
   const supabase = await createClient();
   const user = await getUser();
@@ -72,28 +90,52 @@ export default async function ReviewsPage() {
     .eq("id", user!.id)
     .single();
   const today = todayInTz(profile?.timezone ?? undefined);
-  const weekStart = weekStartStr(today);
-  const weekEnd = addDaysStr(weekStart, 6);
 
+  // period boundaries for every level
+  const weekStart = weekStartStr(today);
+  const monthStart = monthStartStr(today);
+  const q = quarterOf(today);
+  const year = today.slice(0, 4);
+  const monthEnd = addDaysStr(
+    monthStart.slice(5, 7) === "12"
+      ? `${Number(year) + 1}-01-01`
+      : `${year}-${String(Number(monthStart.slice(5, 7)) + 1).padStart(2, "0")}-01`,
+    -1
+  );
+
+  const periods: Record<Level, { start: string; end: string; label: string }> = {
+    daily: { start: today, end: today, label: formatDay(today) },
+    weekly: { start: weekStart, end: addDaysStr(weekStart, 6), label: `${formatDay(weekStart)} – ${formatDay(addDaysStr(weekStart, 6))}` },
+    monthly: { start: monthStart, end: monthEnd, label: today.slice(0, 7) },
+    quarterly: { start: q.start, end: q.end, label: `Q${q.quarter} ${year}` },
+    annual: { start: `${year}-01-01`, end: `${year}-12-31`, label: year },
+  };
+
+  const yearStart = `${year}-01-01`;
   const [{ data: tasks }, { data: habits }, { data: habitLogs }, { data: wellbeing }, { data: reviews }] =
     await Promise.all([
-      supabase.from("tasks").select("due_date, status, completed_at").gte("due_date", weekStart).lte("due_date", weekEnd),
+      supabase.from("tasks").select("due_date, status").gte("due_date", yearStart).limit(5000),
       supabase.from("habits").select("id, cadence, target_count").eq("archived", false),
-      supabase.from("habit_logs").select("habit_id, date, count").gte("date", weekStart).lte("date", weekEnd),
-      supabase.from("wellbeing_logs").select("date, mood, energy, sleep_hours").gte("date", weekStart).lte("date", weekEnd),
-      supabase.from("reviews").select("*").order("period_start", { ascending: false }).limit(20),
+      supabase.from("habit_logs").select("habit_id, date, count").gte("date", yearStart).limit(10000),
+      supabase.from("wellbeing_logs").select("date, mood, energy, sleep_hours").gte("date", yearStart),
+      supabase.from("reviews").select("*").order("period_start", { ascending: false }).limit(60),
     ]);
 
+  const dailyHabits = (habits ?? []).filter((h) => h.cadence === "daily");
+
   const statsFor = (start: string, end: string): PeriodStats => {
+    const effectiveEnd = end < today ? end : today;
     const periodTasks = (tasks ?? []).filter(
       (t) => t.due_date && t.due_date >= start && t.due_date <= end
     );
-    const dailyHabits = (habits ?? []).filter((h) => h.cadence === "daily");
     const periodLogs = (habitLogs ?? []).filter((l) => l.date >= start && l.date <= end);
-    const days = Math.max(1, Math.min(
-      (new Date(end + "T12:00Z").getTime() - new Date(start + "T12:00Z").getTime()) / 86_400_000 + 1,
-      (new Date(today + "T12:00Z").getTime() - new Date(start + "T12:00Z").getTime()) / 86_400_000 + 1
-    ));
+    const days = Math.max(
+      1,
+      Math.round(
+        (new Date(effectiveEnd + "T12:00Z").getTime() - new Date(start + "T12:00Z").getTime()) /
+          86_400_000
+      ) + 1
+    );
     const habitDone = periodLogs.filter((l) => {
       const h = dailyHabits.find((dh) => dh.id === l.habit_id);
       return h && l.count >= h.target_count;
@@ -108,99 +150,108 @@ export default async function ReviewsPage() {
     };
   };
 
-  const dailyStats = statsFor(today, today);
-  const weeklyStats = statsFor(weekStart, weekEnd);
-  const existingDaily = (reviews ?? []).find((r) => r.level === "daily" && r.period_start === today);
-  const existingWeekly = (reviews ?? []).find((r) => r.level === "weekly" && r.period_start === weekStart);
-  const past = (reviews ?? []).filter(
-    (r) => !(r.level === "daily" && r.period_start === today) &&
-           !(r.level === "weekly" && r.period_start === weekStart)
-  );
+  const levels: Level[] = ["daily", "weekly", "monthly", "quarterly", "annual"];
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold tracking-tight">Reviews</h1>
       <p className="text-muted-foreground -mt-2 text-sm">
-        Capture → Review → Plan. Monthly, quarterly and annual reviews (with AI
-        summaries) arrive in Phase 3.
+        The same Capture → Review → Plan structure at every level; each level
+        reads the one below it.
       </p>
 
       <Tabs defaultValue="daily">
         <TabsList>
-          <TabsTrigger value="daily">Daily</TabsTrigger>
-          <TabsTrigger value="weekly">Weekly</TabsTrigger>
+          {levels.map((level) => (
+            <TabsTrigger key={level} value={level} className="capitalize">
+              {level}
+            </TabsTrigger>
+          ))}
         </TabsList>
 
-        <TabsContent value="daily">
-          <Card>
-            <CardHeader>
-              <CardTitle>Daily review · {formatDay(today)}</CardTitle>
-              <CardDescription>Pre-filled from today&apos;s data</CardDescription>
-              <StatChips stats={dailyStats} />
-            </CardHeader>
-            <CardContent>
-              <ReviewForm
-                level="daily"
-                periodStart={today}
-                periodEnd={today}
-                stats={dailyStats}
-                defaults={parseDefaults(existingDaily)}
-              />
-            </CardContent>
-          </Card>
-        </TabsContent>
+        {levels.map((level) => {
+          const period = periods[level];
+          const stats = statsFor(period.start, period.end);
+          const existing = (reviews ?? []).find(
+            (r) => r.level === level && r.period_start === period.start
+          );
+          const lower = LOWER_LEVEL[level];
+          const lowerReviews = lower
+            ? (reviews ?? []).filter(
+                (r) =>
+                  r.level === lower &&
+                  r.period_start >= period.start &&
+                  r.period_end <= period.end
+              )
+            : [];
 
-        <TabsContent value="weekly">
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                Weekly review · {formatDay(weekStart)} – {formatDay(weekEnd)}
-              </CardTitle>
-              <CardDescription>Pre-filled from this week&apos;s data</CardDescription>
-              <StatChips stats={weeklyStats} />
-            </CardHeader>
-            <CardContent>
-              <ReviewForm
-                level="weekly"
-                periodStart={weekStart}
-                periodEnd={weekEnd}
-                stats={weeklyStats}
-                defaults={parseDefaults(existingWeekly)}
-              />
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-
-      {past.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold">Past reviews</h2>
-          {past.map((review) => {
-            const d = parseDefaults(review);
-            return (
-              <Card key={review.id}>
-                <CardHeader className="flex-row items-center justify-between">
-                  <CardTitle className="font-medium">
-                    <Badge variant="outline" className="mr-2 uppercase">
-                      {review.level}
-                    </Badge>
-                    {formatDay(review.period_start)}
-                    {review.period_end !== review.period_start &&
-                      ` – ${formatDay(review.period_end)}`}
+          return (
+            <TabsContent key={level} value={level} className="flex flex-col gap-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="capitalize">
+                    {level} review · {period.label}
                   </CardTitle>
-                  {d.rating != null && <Badge variant="secondary">{d.rating}/5</Badge>}
+                  <CardDescription>Pre-filled from this period&apos;s data</CardDescription>
+                  <StatChips stats={stats} />
                 </CardHeader>
-                {(d.wins || d.top_priority) && (
-                  <CardContent className="text-muted-foreground text-sm">
-                    {d.wins && <p>✅ {d.wins}</p>}
-                    {d.top_priority && <p>🎯 {d.top_priority}</p>}
-                  </CardContent>
-                )}
+                <CardContent className="flex flex-col gap-4">
+                  {level !== "daily" && (
+                    <AiSummaryPanel
+                      level={level}
+                      periodStart={period.start}
+                      periodEnd={period.end}
+                      summary={existing?.ai_summary ?? null}
+                    />
+                  )}
+                  <ReviewForm
+                    level={level}
+                    periodStart={period.start}
+                    periodEnd={period.end}
+                    stats={stats}
+                    defaults={parseDefaults(existing)}
+                  />
+                </CardContent>
               </Card>
-            );
-          })}
-        </div>
-      )}
+
+              {lowerReviews.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <h2 className="text-sm font-semibold capitalize">
+                    {lower} reviews in this period
+                  </h2>
+                  {lowerReviews.map((review) => {
+                    const d = parseDefaults(review);
+                    return (
+                      <Card key={review.id}>
+                        <CardHeader className="flex-row items-center justify-between">
+                          <CardTitle className="font-medium">
+                            {formatDay(review.period_start)}
+                            {review.period_end !== review.period_start &&
+                              ` – ${formatDay(review.period_end)}`}
+                          </CardTitle>
+                          {d.rating != null && <Badge variant="secondary">{d.rating}/5</Badge>}
+                        </CardHeader>
+                        {(d.wins || d.top_priority || review.ai_summary) && (
+                          <CardContent className="text-muted-foreground flex flex-col gap-1 text-sm">
+                            {d.wins && <p>✅ {d.wins}</p>}
+                            {d.top_priority && <p>🎯 {d.top_priority}</p>}
+                            {review.ai_summary && (
+                              <p className="italic">
+                                “{review.ai_summary.slice(0, 220)}
+                                {review.ai_summary.length > 220 ? "…" : ""}”
+                              </p>
+                            )}
+                          </CardContent>
+                        )}
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+            </TabsContent>
+          );
+        })}
+      </Tabs>
     </div>
   );
 }
