@@ -73,7 +73,7 @@ export function GoalTimeline({
                 href={`/goals#${goal.id}`}
                 className="group grid grid-cols-[9rem_1fr] items-center gap-3 sm:grid-cols-[13rem_1fr]"
               >
-                <span className="truncate text-xs font-medium group-hover:underline">
+                <span className="text-xs font-medium group-hover:underline">
                   {goal.title}
                 </span>
                 <div className="bg-muted relative h-4 rounded-full">
