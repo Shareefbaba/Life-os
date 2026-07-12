@@ -109,6 +109,30 @@ Typical profiles: *Time → every 30 min* sending `%STEPS`, or *Event →
 Display Off* sending screen-time. The endpoint answers fast (single upsert)
 and is rate-limited to 60 requests/min per key.
 
+## Insights & AI (Phase 3)
+
+- **Correlations** (`/insights`): pairwise Pearson across every daily series
+  (mood, energy, sleep, steps, screen time, tasks done, habit %, spend) over
+  the last 120 days, with a 14-shared-day minimum-sample guard and a |r| ≥
+  0.25 noise floor. The page computes live and prefers last night's cached
+  run; `POST /api/insights/recompute` (CRON_SECRET bearer) recomputes for all
+  users nightly — the pg_cron schedule is in
+  `supabase/setup/pg_cron_dispatch.sql`.
+- **AI review summaries**: the Generate button on weekly/monthly/quarterly/
+  annual reviews calls `POST /api/reviews/ai-summary`, which synthesizes the
+  period's data plus the reviews one level below into a narrative + exactly
+  three recommendations. Uses `claude-fable-5` with an automatic server-side
+  fallback to `claude-opus-4-8`; set `ANTHROPIC_API_KEY` (and optionally
+  `AURELIUS_AI_MODEL`).
+- **Gamification**: XP accrues from completed tasks (by priority), habit
+  completions, wellbeing entries, journal entries, and reviews; the level
+  curve is quadratic (`src/lib/xp.ts`). Level + XP show on the dashboard.
+- **Admin** (`/admin`): visible only when `app_metadata.role = "admin"` on the
+  auth user (`update auth.users set raw_app_meta_data = raw_app_meta_data ||
+  '{"role":"admin"}' where email = '...';`). Per-user row counts via the
+  service role, server-side only.
+- **Export**: full JSON, or any table as CSV, from Settings.
+
 ## Phase status
 
 - **Phase 1 — done**: auth, schema, dashboard + life score, tasks + goal
@@ -119,5 +143,7 @@ and is rate-limited to 60 requests/min per key.
   with quiet hours, Telegram / Web Push / ntfy / WhatsApp / Email channels,
   `/api/ingest/tasker` + device keys, finances (Sankey, donut, MoM,
   net worth, subscriptions), learning log, Google Calendar read.
-- **Phase 3**: correlation insights, AI review summaries (Anthropic API),
-  full review workflows, gamification, PWA polish, multi-user scaffolding.
+- **Phase 3 — done**: correlation insights + nightly recompute, AI review
+  summaries, full five-level review workflows, gamification (XP/levels +
+  activity year-in-pixels), CSV export, PWA offline fallback, admin
+  scaffolding with verified per-user isolation.
