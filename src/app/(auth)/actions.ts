@@ -62,11 +62,13 @@ export async function signUp(
   };
 }
 
-export async function signInWithGoogle() {
+export async function signInWithGoogle(formData?: FormData) {
+  const next = (formData && formData.get("next") as string) || "/";
   const supabase = await createClient();
+  const base = (await siteUrl()).replace(/\/$/, "");
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: `${await siteUrl()}/auth/callback` },
+    options: { redirectTo: `${base}/auth/callback?next=${encodeURIComponent(next)}` },
   });
   if (error) redirect(`/login?error=${encodeURIComponent(error.message)}`);
   redirect(data.url);
