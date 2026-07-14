@@ -8,8 +8,10 @@ export type YearPixelsProps = {
   /** date → 0..1 intensity; absent = "no data". */
   values: Map<string, number>;
   color?: string;
-  /** Hover text per date (native title — hundreds of cells stay cheap). */
-  describe?: (date: string, value: number | undefined) => string;
+  /** Optional string to show when v === undefined */
+  emptyLabel?: string;
+  /** Pre-formatted string for each date (e.g. "3/5 habits"). Replaces default percent. */
+  valuesText?: Map<string, string>;
 };
 
 /**
@@ -21,7 +23,8 @@ export function YearPixels({
   end,
   values,
   color = "var(--chart-1)",
-  describe,
+  emptyLabel = "no data",
+  valuesText,
 }: YearPixelsProps) {
   // pad back to Monday so every column is a complete week
   const gridStart = addDaysStr(start, 1 - isoDow(start));
@@ -43,9 +46,11 @@ export function YearPixels({
                   title={
                     date < start
                       ? undefined
-                      : describe
-                        ? describe(date, v)
-                        : `${formatDay(date)}: ${v === undefined ? "no data" : `${Math.round(v * 100)}%`}`
+                      : `${formatDay(date)}: ${
+                          v === undefined
+                            ? emptyLabel
+                            : (valuesText?.get(date) ?? `${Math.round(v * 100)}%`)
+                        }`
                   }
                   style={{
                     background: v === undefined ? "var(--muted)" : color,

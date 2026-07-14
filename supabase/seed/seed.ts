@@ -282,7 +282,7 @@ async function main() {
   }
   // a few undated backlog items
   for (const title of ["Plan Ladakh trip", "Refactor home server backups", "Research index funds"]) {
-    tasks.push({ user_id: uid, title, status: "backlog", tags: ["someday"] });
+    tasks.push({ user_id: uid, title, status: "backlog", tags: ["someday"], priority: "medium" });
   }
   await insert("tasks", tasks);
 
@@ -377,9 +377,9 @@ async function main() {
   await insert("learning_items", [
     { user_id: uid, type: "book", title: "Deep Work", status: "done", progress: 100, takeaways: ["Schedule deep blocks", "Embrace boredom"], goal_id: yearGoals[2].id },
     { user_id: uid, type: "book", title: "Atomic Habits", status: "in_progress", progress: 60, takeaways: ["Identity first", "Make it obvious"], goal_id: yearGoals[2].id },
-    { user_id: uid, type: "course", title: "MLOps Zoomcamp", status: "in_progress", progress: 45, goal_id: yearGoals[2].id },
-    { user_id: uid, type: "podcast", title: "Lex #452 — Robotics at scale", status: "done", progress: 100 },
-    { user_id: uid, type: "article", title: "Postgres RLS in production", status: "backlog", progress: 0 },
+    { user_id: uid, type: "course", title: "MLOps Zoomcamp", status: "in_progress", progress: 45, goal_id: yearGoals[2].id, takeaways: [] },
+    { user_id: uid, type: "podcast", title: "Lex #452 — Robotics at scale", status: "done", progress: 100, takeaways: [] },
+    { user_id: uid, type: "article", title: "Postgres RLS in production", status: "backlog", progress: 0, takeaways: [] },
   ]);
 
   // --- reminders (dispatch ships in Phase 2; visible on dashboard now) -------------

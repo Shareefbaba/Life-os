@@ -72,6 +72,7 @@ export default async function InsightsPage() {
   const habitSeries = series.get("habit_pct");
   const taskSeries = series.get("tasks_done");
   const activity = new Map<string, number>();
+  const activityText = new Map<string, string>();
   const activityDates = new Set([
     ...(habitSeries?.keys() ?? []),
     ...(taskSeries?.keys() ?? []),
@@ -79,7 +80,9 @@ export default async function InsightsPage() {
   for (const date of activityDates) {
     const habitPart = (habitSeries?.get(date) ?? 0) / 100;
     const taskPart = Math.min(1, (taskSeries?.get(date) ?? 0) / 5);
-    activity.set(date, Math.min(1, 0.5 * habitPart + 0.5 * taskPart));
+    const activityValue = Math.min(1, 0.5 * habitPart + 0.5 * taskPart);
+    activity.set(date, activityValue);
+    activityText.set(date, `${Math.round(activityValue * 100)}% active`);
   }
 
   return (
@@ -158,10 +161,9 @@ export default async function InsightsPage() {
                 start={yearAgo}
                 end={today}
                 values={activity}
+                valuesText={activityText}
+                emptyLabel="no activity logged"
                 color="var(--chart-1)"
-                describe={(date, v) =>
-                  `${formatDay(date)}: ${v === undefined ? "no activity logged" : `${Math.round(v * 100)}% active`}`
-                }
               />
             </CardContent>
           </Card>

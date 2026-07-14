@@ -50,6 +50,7 @@ export function LoginForm() {
           </Button>
         </form>
         <form action={signInWithGoogle}>
+          <input type="hidden" name="next" value={next} />
           <Button type="submit" variant="outline" className="w-full">
             Continue with Google
           </Button>

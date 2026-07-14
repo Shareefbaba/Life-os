@@ -32,9 +32,15 @@ export default async function WellbeingPage() {
   const recent = all.filter((l) => l.date >= days60);
   const recentDates = dateRange(days60, today);
 
-  const moodPixels = new Map(
-    all.filter((l) => l.mood !== null).map((l) => [l.date, (l.mood! - 1) / 8])
-  );
+  const moodPixels = new Map<string, number>();
+  const moodText = new Map<string, string>();
+  for (const l of all) {
+    if (l.mood !== null) {
+      moodPixels.set(l.date, (l.mood! - 1) / 8);
+      moodText.set(l.date, `mood ${l.mood}/9`);
+    }
+  }
+
   const sleepSeries = new Map(
     recent.filter((l) => l.sleep_hours !== null).map((l) => [l.date, Number(l.sleep_hours)])
   );
@@ -68,10 +74,9 @@ export default async function WellbeingPage() {
                 start={yearAgo}
                 end={today}
                 values={moodPixels}
+                valuesText={moodText}
+                emptyLabel="no entry"
                 color="var(--chart-2)"
-                describe={(date, v) =>
-                  `${formatDay(date)}: ${v === undefined ? "no entry" : `mood ${Math.round(v * 8 + 1)}/9`}`
-                }
               />
             </CardContent>
           </Card>

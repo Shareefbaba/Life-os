@@ -228,7 +228,7 @@ export default async function MoneyPage() {
               data={netWorthSeries}
               color="var(--chart-5)"
               height={200}
-              formatValue={(v) => formatINR(v)}
+              valueType="currency"
             />
           </CardContent>
         </Card>
