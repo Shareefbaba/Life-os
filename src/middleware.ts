@@ -1,8 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/auth"];
-
+/**
+ * LOGIN WALL DISABLED (temporary — re-enable by restoring the
+ * "!user && !isPublic" redirect block below, removed on request).
+ * Routes are no longer force-redirected to /login. Pages that need a
+ * signed-in user (almost all of them — data is RLS-scoped per user) fall
+ * back to a friendly "sign in to see this" message instead of crashing;
+ * see src/app/(app)/layout.tsx.
+ */
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -34,14 +40,6 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
-  const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
-
-  if (!user && !isPublic) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
-  }
 
   if (user && (pathname === "/login" || pathname === "/signup")) {
     const url = request.nextUrl.clone();

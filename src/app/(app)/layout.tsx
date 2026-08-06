@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { LogOutIcon } from "lucide-react";
 
 import { signOut } from "@/app/(auth)/actions";
@@ -13,7 +12,26 @@ export default async function AppLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const user = await getUser();
-  if (!user) redirect("/login");
+
+  // Login wall is disabled for now (see middleware.ts). Every page's data is
+  // scoped to auth.uid() via RLS, so without a signed-in user there's simply
+  // nothing to query — show that plainly instead of letting each page crash
+  // on a null user.
+  if (!user) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4 text-center">
+        <h1 className="text-lg font-semibold">Sign in to see your Life OS</h1>
+        <p className="text-muted-foreground max-w-sm text-sm">
+          Your data (tasks, habits, wellbeing, and everything else) is
+          private per account, so there&apos;s nothing to show until you sign
+          in.
+        </p>
+        <Button asChild>
+          <Link href="/login">Sign in</Link>
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-dvh">
